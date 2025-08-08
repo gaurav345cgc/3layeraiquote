@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenAPI Assistant - Product Matcher</title>
+    <script src="https://unpkg.com/swagger-ui-dist@5.9.0/swagger-ui-bundle.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.9.0/swagger-ui.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .quick-test {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #e9ecef;
+        }
+        .quick-test h3 {
+            margin-top: 0;
+            color: #495057;
+        }
+        .test-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .test-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+        .test-btn:hover {
+            background: #0056b3;
+        }
+        .response-area {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            min-height: 100px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+        .loading {
+            color: #6c757d;
+            font-style: italic;
+        }
+        .error {
+            color: #dc3545;
+        }
+        .success {
+            color: #28a745;
+        }
+        .swagger-ui {
+            margin-top: 20px;
+        }
+        .api-url-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>OpenAPI Assistant</h1>
+        <p>ChatGPT Product Matcher Assistant - Interactive API Testing</p>
+    </div>
+
+    <div class="container">
+        <div class="quick-test">
+            <h3>Quick Test Interface</h3>
+            <input type="text" id="apiUrl" class="api-url-input" 
+                   placeholder="API Base URL (e.g., http://localhost:8001)" 
+                   value="http://localhost:8001">
+            
+            <div class="test-buttons">
+                <button class="test-btn" onclick="testHealth()">Health Check</button>
+                <button class="test-btn" onclick="testRoundBar()">Test Round Bar</button>
+                <button class="test-btn" onclick="testPlate()">Test Plate</button>
+                <button class="test-btn" onclick="testTubing()">Test Tubing</button>
+                <button class="test-btn" onclick="testGaugePlate()">Test Gauge Plate</button>
+                <button class="test-btn" onclick="clearResponse()">Clear Response</button>
+            </div>
+            
+            <div id="response" class="response-area">Click a test button to see the API response...</div>
+        </div>
+
+        <div id="swagger-ui"></div>
+    </div>
+
+    <script>
+        // Test functions
+        async function makeRequest(endpoint, method = 'GET', body = null) {
+            const apiUrl = document.getElementById('apiUrl').value.trim();
+            const responseArea = document.getElementById('response');
+            
+            if (!apiUrl) {
+                responseArea.textContent = 'Error: Please enter an API URL';
+                responseArea.className = 'response-area error';
+                return;
+            }
+
+            responseArea.textContent = 'Loading...';
+            responseArea.className = 'response-area loading';
+
+            try {
+                const url = `${apiUrl}${endpoint}`;
+                const options = {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                };
+
+                if (body) {
+                    options.body = JSON.stringify(body);
+                }
+
+                const response = await fetch(url, options);
+                const data = await response.json();
+
+                responseArea.textContent = JSON.stringify(data, null, 2);
+                responseArea.className = response.ok ? 'response-area success' : 'response-area error';
+            } catch (error) {
+                responseArea.textContent = `Error: ${error.message}`;
+                responseArea.className = 'response-area error';
+            }
+        }
+
+        function testHealth() {
+            makeRequest('/health');
+        }
+
+        function testRoundBar() {
+            makeRequest('/chat', 'POST', {
+                message: "I need a 316/316L round bar with 0.25 inch diameter, 12 feet long",
+                conversation_history: []
+            });
+        }
+
+        function testPlate() {
+            makeRequest('/chat', 'POST', {
+                message: "Looking for 316 stainless steel plate, 0.75 inches thick, 4x8 feet",
+                conversation_history: []
+            });
+        }
+
+        function testTubing() {
+            makeRequest('/chat', 'POST', {
+                message: "Need 303 stainless tubing with 0.5 inch outer diameter and 0.25 inch inner diameter",
+                conversation_history: []
+            });
+        }
+
+        function testGaugePlate() {
+            makeRequest('/chat', 'POST', {
+                message: "I want 11 gauge 304 stainless steel plate",
+                conversation_history: []
+            });
+        }
+
+        function clearResponse() {
+            document.getElementById('response').textContent = 'Click a test button to see the API response...';
+            document.getElementById('response').className = 'response-area';
+        }
+
+        // Initialize Swagger UI
+        window.onload = function() {
+            const ui = SwaggerUIBundle({
+                url: './openapi.yaml',
+                dom_id: '#swagger-ui',
+                deepLinking: true,
+                presets: [
+                    SwaggerUIBundle.presets.apis,
+                    SwaggerUIStandalonePreset
+                ],
+                plugins: [
+                    SwaggerUIBundle.plugins.DownloadUrl
+                ],
+                layout: "StandaloneLayout",
+                validatorUrl: null,
+                tryItOutEnabled: true,
+                requestInterceptor: function(request) {
+                    // Update the server URL based on user input
+                    const apiUrl = document.getElementById('apiUrl').value.trim();
+                    if (apiUrl) {
+                        request.url = request.url.replace('http://localhost:8001', apiUrl);
+                    }
+                    return request;
+                }
+            });
+        };
+    </script>
+</body>
+</html> 

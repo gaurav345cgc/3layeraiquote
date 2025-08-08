@@ -1,0 +1,33 @@
+
+ "Round bar example:"
+curl -s -X POST "http://localhost:8000/match-products" -H "Content-Type: application/json" -d '[{
+  "grade": "316/316L",
+  "shape": "ROUND BAR",
+  "thickness": null,
+  "quantity": 1,
+  "dimensions": { "outer_diameter": 0.25, "length": 144 },
+  "gauge": null,
+  "notes": "Domestic MFG"
+}]' | jq
+
+echo "\nPlate ring example:"
+curl -s -X POST "http://localhost:8000/match-products" -H "Content-Type: application/json" -d '[{
+  "grade": "316",
+  "shape": "PLATE",
+  "thickness": 0.75,
+  "quantity": 10,
+  "dimensions": { "outer_diameter": 22, "inner_diameter": 15.5 },
+  "gauge": null,
+  "notes": "Options for price break between 10 and 50"
+}]' | jq
+
+echo "\nTubing fallback example:"
+curl -s -X POST "http://localhost:8000/match-products" -H "Content-Type: application/json" -d '[{
+  "grade": "303",
+  "shape": "TUBING",
+  "thickness": null,
+  "quantity": null,
+  "dimensions": { "outer_diameter": 0.5, "inner_diameter": 0.25 },
+  "gauge": null,
+  "notes": "Full length required"
+}]' | jq

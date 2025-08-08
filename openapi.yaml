@@ -1,0 +1,410 @@
+openapi: 3.0.3
+info:
+  title: ChatGPT Product Matcher Assistant
+  description: |
+    A ChatGPT-powered assistant that helps users find matching products in a manufacturing catalog using natural language.
+    
+    This service wraps around the product matching service and provides a conversational interface for product queries.
+    
+    ## How it works:
+    1. User sends natural language description of a product
+    2. ChatGPT extracts structured data from the description
+    3. Structured data is sent to the product matching service
+    4. Results are converted back to natural language response
+    
+    ## Example Usage:
+    ```
+    POST /chat
+    {
+      "message": "I need a 316/316L round bar with 0.25 inch diameter, 12 feet long"
+    }
+    ```
+  version: 1.0.0
+  contact:
+    name: Product Matcher Assistant
+    email: support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8001
+    description: Development server
+  - url: https://api.example.com
+    description: Production server
+
+paths:
+  /chat:
+    post:
+      summary: Chat with the product matching assistant
+      description: |
+        Send a natural language description of a product and get back matching results.
+        
+        The assistant will:
+        - Extract product specifications from your message
+        - Search the product catalog for matches
+        - Return results in natural language
+        
+        **Supported product types:**
+        - PLATE (flat sheets with thickness)
+        - ROUND_BAR (cylindrical bars with diameter)
+        - RECTANGULAR_BAR (bars with rectangular cross-section)
+        - PIPE (hollow cylindrical products)
+        - TUBING (hollow tubes with inner/outer diameters)
+        
+        **Common grades:** 316, 316L, 304, 303, 317, 317L, 321, 347, 410, 420, 440, 17-4, 15-5, 13-8, 2205, 2507, 254SMO, 904L, 6MO, C276, C22, C2000, B2, B3, B4, G30, 625, 718, 825, 800, 800H
+        
+        **Example messages:**
+        - "I need a 316/316L round bar with 0.25 inch diameter, 12 feet long"
+        - "Looking for 316 stainless steel plate, 0.75 inches thick, 4x8 feet"
+        - "Need 303 stainless tubing with 0.5 inch outer diameter and 0.25 inch inner diameter"
+        - "I want 11 gauge 304 stainless steel plate"
+      operationId: chatWithAssistant
+      tags:
+        - Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              round_bar:
+                summary: Round Bar Example
+                description: Request for a round bar product
+                value:
+                  message: "I need a 316/316L round bar with 0.25 inch diameter, 12 feet long"
+                  conversation_history: []
+              plate:
+                summary: Plate Example
+                description: Request for a plate product
+                value:
+                  message: "Looking for 316 stainless steel plate, 0.75 inches thick, 4x8 feet"
+                  conversation_history: []
+              tubing:
+                summary: Tubing Example
+                description: Request for tubing product
+                value:
+                  message: "Need 303 stainless tubing with 0.5 inch outer diameter and 0.25 inch inner diameter"
+                  conversation_history: []
+              gauge_plate:
+                summary: Gauge Plate Example
+                description: Request for gauge-based plate
+                value:
+                  message: "I want 11 gauge 304 stainless steel plate"
+                  conversation_history: []
+      responses:
+        '200':
+          description: Successful response with product matching results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                exact_match:
+                  summary: Exact Match Found
+                  description: When an exact product match is found
+                  value:
+                    response: "Great! I found an exact match for your round bar in 316/316L. The internal reference is: R3162500"
+                    structured_data:
+                      grade: "316/316L"
+                      shape: "ROUND_BAR"
+                      dimensions:
+                        outer_diameter: 0.25
+                      notes: "12 feet long"
+                    service_response:
+                      - grade: "316/316L"
+                        shape: "ROUND_BAR"
+                        internal_ref: "R3162500"
+                        match_pass: "exact"
+                        score: 1.0
+                        alternatives: []
+                        notes: null
+                        clarification_prompt: null
+                        form: null
+                partial_match:
+                  summary: Partial Match Found
+                  description: When a partial match is found with alternatives
+                  value:
+                    response: "I found a partial match (confidence: 80.0%). The closest internal reference is: R3162500\n\nNote: Closest thickness fallback used: 0.250\" for requested 0.250\"."
+                    structured_data:
+                      grade: "316/316L"
+                      shape: "ROUND_BAR"
+                      dimensions:
+                        outer_diameter: 0.25
+                    service_response:
+                      - grade: "316/316L"
+                        shape: "ROUND_BAR"
+                        internal_ref: "R3162500"
+                        match_pass: "partial"
+                        score: 0.8
+                        alternatives:
+                          - internal_ref: "R3162500"
+                            reason: "fallback thickness 0.250\" (diff 0.000)"
+                            score: 0.8
+                        notes: "Closest thickness fallback used: 0.250\" for requested 0.250\"."
+                        clarification_prompt: null
+                        form: null
+                no_match:
+                  summary: No Match Found
+                  description: When no matching product is found
+                  value:
+                    response: "I couldn't find a good match for your request.\n\nPlease provide thickness or gauge for the plate (e.g., 0.375\" or 11 GA)."
+                    structured_data:
+                      grade: "316"
+                      shape: "PLATE"
+                    service_response:
+                      - grade: "316"
+                        shape: "PLATE"
+                        internal_ref: null
+                        match_pass: "none"
+                        score: 0.0
+                        alternatives: []
+                        notes: "No thickness or gauge provided for plate; cannot resolve exact internal_ref."
+                        clarification_prompt: "Please provide thickness or gauge for the plate (e.g., 0.375\" or 11 GA)."
+                        form: null
+        '400':
+          description: Bad request - invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Check if the service is running and healthy
+      operationId: healthCheck
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "healthy"
+                  service:
+                    type: string
+                    example: "ChatGPT Product Matcher Assistant"
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: "2024-01-15T10:30:00Z"
+
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Natural language description of the product you want to match
+          example: "I need a 316/316L round bar with 0.25 inch diameter, 12 feet long"
+          minLength: 1
+          maxLength: 1000
+        conversation_history:
+          type: array
+          description: Previous conversation messages for context
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum: [user, assistant, system]
+                description: Role of the message sender
+              content:
+                type: string
+                description: Content of the message
+            required:
+              - role
+              - content
+          default: []
+
+    ChatResponse:
+      type: object
+      required:
+        - response
+      properties:
+        response:
+          type: string
+          description: Natural language response from the assistant
+          example: "Great! I found an exact match for your round bar in 316/316L. The internal reference is: R3162500"
+        structured_data:
+          type: object
+          description: Structured data extracted from the user's message and sent to the service
+          nullable: true
+          properties:
+            grade:
+              type: string
+              description: Product grade/material
+              example: "316/316L"
+            shape:
+              type: string
+              description: Product shape
+              enum: [PLATE, ROUND_BAR, RECTANGULAR_BAR, PIPE, TUBING]
+              example: "ROUND_BAR"
+            thickness:
+              type: number
+              format: float
+              description: Thickness in inches
+              example: 0.75
+            quantity:
+              type: integer
+              description: Quantity requested
+              example: 1
+            dimensions:
+              type: object
+              description: Product dimensions
+              properties:
+                width:
+                  type: number
+                  format: float
+                  description: Width in inches
+                  example: 4.0
+                length:
+                  type: number
+                  format: float
+                  description: Length in inches
+                  example: 8.0
+                outer_diameter:
+                  type: number
+                  format: float
+                  description: Outer diameter in inches
+                  example: 0.25
+                inner_diameter:
+                  type: number
+                  format: float
+                  description: Inner diameter in inches
+                  example: 0.125
+                diameter:
+                  type: number
+                  format: float
+                  description: Diameter in inches
+                  example: 0.5
+            gauge:
+              type: number
+              format: float
+              description: Gauge number
+              example: 11.0
+            notes:
+              type: string
+              description: Additional notes or requirements
+              example: "12 feet long"
+        service_response:
+          type: array
+          description: Raw response from the product matching service
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ProductResponse'
+
+    ProductResponse:
+      type: object
+      properties:
+        grade:
+          type: string
+          description: Product grade
+          example: "316/316L"
+        shape:
+          type: string
+          description: Product shape
+          example: "ROUND_BAR"
+        internal_ref:
+          type: string
+          description: Internal reference code for the product
+          example: "R3162500"
+          nullable: true
+        match_pass:
+          type: string
+          description: Match quality indicator
+          enum: [exact, partial, none]
+          example: "exact"
+        score:
+          type: number
+          format: float
+          description: Confidence score (0.0 to 1.0)
+          example: 1.0
+          minimum: 0.0
+          maximum: 1.0
+        alternatives:
+          type: array
+          description: Alternative product suggestions
+          items:
+            type: object
+            properties:
+              internal_ref:
+                type: string
+                description: Alternative product reference
+                example: "R3162500"
+              reason:
+                type: string
+                description: Reason for suggesting this alternative
+                example: "fallback thickness 0.250\" (diff 0.000)"
+              score:
+                type: number
+                format: float
+                description: Confidence score for this alternative
+                example: 0.8
+            required:
+              - internal_ref
+              - reason
+              - score
+        notes:
+          type: string
+          description: Additional notes about the match
+          example: "Closest thickness fallback used: 0.250\" for requested 0.250\"."
+          nullable: true
+        clarification_prompt:
+          type: string
+          description: Prompt asking for clarification if needed
+          example: "Please provide thickness or gauge for the plate (e.g., 0.375\" or 11 GA)."
+          nullable: true
+        form:
+          type: string
+          description: Special form indicator (e.g., 'ring' for plate rings)
+          example: "ring"
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Internal server error: OpenAI API key not configured"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the error occurred
+          example: "2024-01-15T10:30:00Z"
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for authentication (if required)
+
+tags:
+  - name: Chat
+    description: Chat with the product matching assistant
+  - name: Health
+    description: Health check endpoints
+
+externalDocs:
+  description: Product Matching Service Documentation
+  url: http://localhost:8000/docs 
